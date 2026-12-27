@@ -29,6 +29,9 @@ const load=(k,d)=>{try{return JSON.parse(localStorage[k])??d}catch{return d}},ke
 let saved=load("saved",[]),view="Today",picN=new Date().getDate();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
 const day=d=>new Date(d).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"});
+const REGIONS=["Asia","Europe","Middle East","Africa","Latin America","US & Canada"];
+const words=i=>new Set(i.title.toLowerCase().match(/[a-z]{4,}/g)||[]);
+function unique(l){const seen=[];return l.filter(i=>{const w=words(i);if(seen.some(s=>[...w].filter(x=>s.has(x)).length>=3))return false;seen.push(w);return true})}
 const all=()=>[...D.news,...D.long];
 function card(i,lead){const on=saved.some(s=>s.url===i.url);return `<article class="${lead?"lead":""}">${i.image?`<a href="${esc(i.url)}"><img loading="lazy" src="${esc(i.image)}" alt="" onerror="this.remove()"></a>`:""}<h3><a href="${esc(i.url)}">${esc(i.title)}</a></h3>${i.desc?`<p>${esc(i.desc)}</p>`:""}<small>${esc(i.source)}, ${day(i.date)}. ${i.topic==="Video"||i.topic==="Podcast"?i.topic:i.kind==="News"?(["Analysis","Long read"].includes(i.topic)?i.topic:"News"):i.kind}${i.mins?", "+i.mins:""}${i.pay?". Subscription may be required":""}</small><button data-save="${esc(i.url)}">${on?"Remove":"Save"}</button></article>`}
 function section(title,list,lead){return `<h2>${title}</h2><div class="grid">${list.length?list.map((x,n)=>card(x,lead&&!n)).join(""):"<p>Nothing here yet. Stories appear when the feeds publish them.</p>"}</div>`}
@@ -36,19 +39,20 @@ function photo(){if(!D.pics.length)return"";const p=D.pics[picN++%D.pics.length]
 const top_=(l,n)=>[...l].sort((a,b)=>b.score-a.score||b.date.localeCompare(a.date)).slice(0,n);
 const spread=(l,key,n)=>{const c={};return l.filter(i=>(c[i[key]]=(c[i[key]]||0)+1)<=n)};
 function render(){
- picN=new Date().getDate();const now=Date.now(),age=i=>(now-new Date(i.date))/36e5,sameDay=(i,back)=>day(i.date)===day(now-back*864e5);
- const today=D.news.filter(i=>sameDay(i,0)),last=D.news.filter(i=>age(i)<30),month=D.news.filter(i=>new Date(i.date).getMonth()===new Date().getMonth()&&new Date(i.date).getFullYear()===new Date().getFullYear());
+ picN=new Date().getDate();const news=unique(D.news);const now=Date.now(),age=i=>(now-new Date(i.date))/36e5,sameDay=(i,back)=>day(i.date)===day(now-back*864e5);
+ const today=news.filter(i=>sameDay(i,0)),last=news.filter(i=>age(i)<30),month=news.filter(i=>new Date(i.date).getMonth()===new Date().getMonth()&&new Date(i.date).getFullYear()===new Date().getFullYear());
  const q=$("q").value.toLowerCase();let h="";
  if(q)h=section("Search results",[...new Map([...all(),...saved].map(i=>[i.url,i])).values()].filter(i=>(i.title+i.source).toLowerCase().includes(q)).slice(0,60));
  else if(view==="Today"){const heads=spread(top_(last,80),"source",2).slice(0,10);h=photo()+section("Today’s headlines",heads,true)+section("Daily briefing",spread(top_(last.filter(i=>!heads.includes(i)),200),"topic",1))+photo()+section("Worth your time",spread(D.long,"source",1).slice(0,9))}
- else if(view==="Daily")h=photo()+section("Breaking, last 3 hours",D.news.filter(i=>age(i)<3).slice(0,12))+section("Today’s biggest",top_(today,12))+section("Yesterday",top_(D.news.filter(i=>sameDay(i,1)),12))+section("International events",top_(last.filter(i=>["World","Geopolitics"].includes(i.topic)),12));
+ else if(view==="International")h=photo()+REGIONS.map(r=>section(r,news.filter(i=>i.region===r).slice(0,6),true)).join("");
+ else if(view==="Daily")h=photo()+section("Breaking, last 3 hours",news.filter(i=>age(i)<3).slice(0,12))+section("Today’s biggest",top_(today,12))+section("Yesterday",top_(news.filter(i=>sameDay(i,1)),12))+section("International events",top_(last.filter(i=>["World","Geopolitics"].includes(i.topic)),12));
  else if(view==="Monthly")h=photo()+section("Biggest this month",top_(month,12),true)+["Politics","Economics & Finance","Technology & AI","Geopolitics","Science","Culture"].map(t=>section(t,top_(month.filter(i=>i.topic===t),6))).join("");
- else if(view==="Yearly"){const y=D.timeline.year;h=photo()+section(`Biggest headlines saved in ${y}`,top_(D.news.filter(i=>i.date.startsWith(y)&&i.score>=3),15))+`<h2>Timeline of ${y}</h2><p>From <a href="https://en.wikipedia.org/wiki/${y}">Wikipedia’s ${y} page</a>, edited by volunteers (CC BY-SA). It covers politics, economics, science and more.</p>`+(D.timeline.events.map(e=>`<article>${esc(e)}</article>`).join("")||"<p>The timeline is unavailable right now.</p>")}
+ else if(view==="Yearly"){const y=D.timeline.year;h=photo()+section(`Biggest headlines saved in ${y}`,top_(news.filter(i=>i.date.startsWith(y)&&i.score>=3),15))+`<h2>Timeline of ${y}</h2><p>From <a href="https://en.wikipedia.org/wiki/${y}">Wikipedia’s ${y} page</a>, edited by volunteers (CC BY-SA). It covers politics, economics, science and more.</p>`+(D.timeline.events.map(e=>`<article>${esc(e)}</article>`).join("")||"<p>The timeline is unavailable right now.</p>")}
  else if(view==="Listen & read")h=photo()+["Podcast","Video","Long read","Analysis"].map(t=>section({Podcast:"Podcasts and interviews",Video:"Video essays and documentaries","Long read":"Long reads and investigations",Analysis:"Expert analysis and context"}[t],D.long.filter(i=>i.topic===t).slice(0,12))).join("");
  else if(view==="Saved")h=section("Reading list",saved);
- else h=photo()+section(view,D.news.filter(i=>i.topic===view).slice(0,30),true);
+ else h=photo()+section(view,news.filter(i=>i.topic===view).slice(0,30),true);
  $("main").innerHTML=h;
- $("nav").innerHTML=["Today","Daily","Monthly","Yearly","Listen & read","Saved"].map(v=>`<button data-view="${v}" ${v===view?"aria-current=page":""}>${v}</button>`).join("")+`<select id="topic" aria-label="Topic"><option value="">Topics</option>${TOPICS.map(t=>`<option ${t===view?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
+ $("nav").innerHTML=["Today","International","Daily","Monthly","Yearly","Listen & read","Saved"].map(v=>`<button data-view="${v}" ${v===view?"aria-current=page":""}>${v}</button>`).join("")+`<select id="topic" aria-label="Topic"><option value="">Topics</option>${TOPICS.map(t=>`<option ${t===view?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
 }
 document.addEventListener("click",e=>{const b=e.target.dataset;if(b.view){view=b.view;$("q").value="";render();scrollTo(0,0)}if(b.save){saved=saved.some(s=>s.url===b.save)?saved.filter(s=>s.url!==b.save):[all().find(i=>i.url===b.save),...saved];keep("saved",saved);render()}});
 document.addEventListener("change",e=>{if(e.target.id==="topic"&&e.target.value){view=e.target.value;render()}});

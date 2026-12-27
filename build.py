@@ -45,6 +45,14 @@ TOPICS = {
  "History & Society": r"history|century|society|migration|protest",
 }
 
+REGIONS = {"Asia": "asia", "Europe": "europe", "Middle East": "middle_east", "Africa": "africa",
+           "Latin America": "latin_america", "US & Canada": "us_and_canada"}
+GUARDIAN = {"Asia": "world/asia-pacific", "Europe": "world/europe-news", "Middle East": "world/middleeast",
+            "Africa": "world/africa", "Latin America": "world/americas", "US & Canada": "us-news"}
+for region, slug in REGIONS.items():
+    NEWS.append(("BBC", f"https://feeds.bbci.co.uk/news/world/{slug}/rss.xml", "World|" + region, 0))
+    NEWS.append(("The Guardian", f"https://www.theguardian.com/{GUARDIAN[region]}/rss", "World|" + region, 0))
+
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (personal RSS reader)"})
     return urllib.request.urlopen(req, timeout=20).read()
@@ -93,7 +101,8 @@ def parse(xml, source, topic, pay):
 
 def feed(f):
     name, url, topic, pay = f
-    try: return name, parse(get(url), name, topic, pay)[:40]
+    topic, _, region = topic.partition("|")
+    try: return name, [dict(i, region=region) for i in parse(get(url), name, topic, pay)[:40]]
     except Exception as ex:
         print("unavailable:", name, ex); return name, []
 
@@ -136,7 +145,7 @@ def pictures():
                     found.append(dict(src=ii["thumburl"], url=ii["descriptionurl"],
                                       credit=f"{p['title'][5:].rsplit('.',1)[0]} ({year.group()}). {who}, {lic}")); break
         except Exception as ex: print("picture search failed:", q, ex)
-    return mine + found
+    return mine or found
 
 def timeline():
     """Human-edited Wikipedia year page; January 1-7 still shows the previous year."""
@@ -157,7 +166,10 @@ def main():
     fresh = [i for _, x in news for i in x]
     store = ROOT / "archive.json"
     old = json.loads(store.read_text()) if store.exists() else []
-    everything = list({i["url"]: i for i in old + fresh}.values())
+    merged = {}
+    for i in old + fresh:  # the same article in two feeds keeps its region
+        merged[i["url"]] = dict(i, region=i.get("region") or merged.get(i["url"], {}).get("region", ""))
+    everything = list(merged.values())
     recent = [i for i in everything if date(i["date"]) > NOW - dt.timedelta(days=2)]
     ranked = {i["url"]: i for i in rank(recent)}
     # keep all of the last 45 days, then only stories carried by 3+ outlets, for up to 400 days
@@ -166,7 +178,7 @@ def main():
     data = dict(built=NOW.isoformat(), news=sorted(keep, key=lambda i: i["date"], reverse=True),
                 long=sorted([i for _, x in longs for i in x[:5]] + [i for _, x in vids for i in x], key=lambda i: i["date"], reverse=True),
                 pics=pictures(), timeline=timeline(),
-                down=[n for n, x in news + longs + vids if not x])
+                down=[f"{n}" for n, x in news + longs + vids if not x])
     blob = json.dumps(data).replace("<", "\\u003c")
     (ROOT / "index.html").write_text((ROOT / "template.html").read_text().replace("__DATA__", blob), encoding="utf-8")
     print(len(fresh), "stories fetched;", len(data["down"]), "feeds unavailable")
