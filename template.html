@@ -32,6 +32,8 @@ const day=d=>new Date(d).toLocaleDateString("en-GB",{day:"numeric",month:"long",
 const REGIONS=["Asia","Europe","Middle East","Africa","Latin America","US & Canada"];
 const words=i=>new Set(i.title.toLowerCase().match(/[a-z]{4,}/g)||[]);
 function unique(l){const seen=[];return l.filter(i=>{const w=words(i);if(seen.some(s=>[...w].filter(x=>s.has(x)).length>=3))return false;seen.push(w);return true})}
+const hash=s=>[...s+new Date().toDateString()].reduce((h,c)=>(Math.imul(h,31)+c.charCodeAt())|0,7);
+D.long.sort((a,b)=>hash(a.url)-hash(b.url));
 const all=()=>[...D.news,...D.long];
 function card(i,lead){const on=saved.some(s=>s.url===i.url);return `<article class="${lead?"lead":""}">${i.image?`<a href="${esc(i.url)}"><img loading="lazy" src="${esc(i.image)}" alt="" onerror="this.remove()"></a>`:""}<h3><a href="${esc(i.url)}">${esc(i.title)}</a></h3>${i.desc?`<p>${esc(i.desc)}</p>`:""}<small>${esc(i.source)}, ${day(i.date)}. ${i.topic==="Video"||i.topic==="Podcast"?i.topic:i.kind==="News"?(["Analysis","Long read"].includes(i.topic)?i.topic:"News"):i.kind}${i.mins?", "+i.mins:""}${i.pay?". Subscription may be required":""}</small><button data-save="${esc(i.url)}">${on?"Remove":"Save"}</button></article>`}
 function section(title,list,lead){return `<h2>${title}</h2><div class="grid">${list.length?list.map((x,n)=>card(x,lead&&!n)).join(""):"<p>Nothing here yet. Stories appear when the feeds publish them.</p>"}</div>`}
@@ -48,7 +50,7 @@ function render(){
  else if(view==="Daily")h=photo()+section("Breaking, last 3 hours",news.filter(i=>age(i)<3).slice(0,12))+section("Today’s biggest",top_(today,12))+section("Yesterday",top_(news.filter(i=>sameDay(i,1)),12))+section("International events",top_(last.filter(i=>["World","Geopolitics"].includes(i.topic)),12));
  else if(view==="Monthly")h=photo()+section("Biggest this month",top_(month,12),true)+["Politics","Economics & Finance","Technology & AI","Geopolitics","Science","Culture"].map(t=>section(t,top_(month.filter(i=>i.topic===t),6))).join("");
  else if(view==="Yearly"){const y=D.timeline.year;h=photo()+section(`Biggest headlines saved in ${y}`,top_(news.filter(i=>i.date.startsWith(y)&&i.score>=3),15))+`<h2>Timeline of ${y}</h2><p>From <a href="https://en.wikipedia.org/wiki/${y}">Wikipedia’s ${y} page</a>, edited by volunteers (CC BY-SA). It covers politics, economics, science and more.</p>`+(D.timeline.events.map(e=>`<article>${esc(e)}</article>`).join("")||"<p>The timeline is unavailable right now.</p>")}
- else if(view==="Listen & read")h=photo()+["Podcast","Video","Long read","Analysis"].map(t=>section({Podcast:"Podcasts and interviews",Video:"Video essays and documentaries","Long read":"Long reads and investigations",Analysis:"Expert analysis and context"}[t],D.long.filter(i=>i.topic===t).slice(0,12))).join("");
+ else if(view==="Listen & read")h=photo()+["Podcast","Video","Long read","Analysis"].map(t=>section({Podcast:"Podcasts and interviews",Video:"Video essays and documentaries","Long read":"Long reads and investigations",Analysis:"Expert analysis and context"}[t],spread(D.long.filter(i=>i.topic===t),"source",2).slice(0,40))).join("");
  else if(view==="Saved")h=section("Reading list",saved);
  else h=photo()+section(view,news.filter(i=>i.topic===view).slice(0,30),true);
  $("main").innerHTML=h;

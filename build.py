@@ -1,5 +1,5 @@
 """Builds index.html from public RSS feeds. Python 3.9+, no dependencies."""
-import json, re, html, pathlib, datetime as dt, urllib.request, urllib.parse
+import json, random, re, html, pathlib, datetime as dt, urllib.request, urllib.parse
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 from concurrent.futures import ThreadPoolExecutor
@@ -35,7 +35,12 @@ LONG = [
  ("Today in Focus", "https://www.theguardian.com/news/series/todayinfocus/podcast.xml", "Podcast", 0),
  ("Throughline, NPR", "https://feeds.npr.org/510333/podcast.xml", "Podcast", 0),
 ]
-YOUTUBE = ["@dwdocumentary", "@frontline", "@Vox", "@TLDRnews", "@CaspianReport", "@johnnyharris"]
+YOUTUBE = ["@kidologyco", "@FDSignifire", "@TaylorLorenz", "@PursuitofWonder",
+           "@dwdocumentary", "@frontline", "@Vox", "@TLDRnews", "@CaspianReport", "@johnnyharris"]
+# Found by name in Apple's public podcast directory
+PODCASTS = ["Mini Philosophy", "The Rest Is History", "Within Reason", "The Rest Is Science", "The Rest Is Politics",
+    "Pretty Lonesome", "Stuff You Should Know", "Planet Money", "Hidden Brain", "In Our Time", "You're Dead to Me",
+    "How To The Atlantic", "Anything Goes Emma Chamberlain", "Philosophize This", "Freakonomics Radio", "Speaking of Psychology"]
 TOPICS = {
  "Geopolitics": r"war|nato|ceasefire|sanctions|missile|diploma|troops|summit|treaty",
  "Politics": r"election|parliament|president|minister|senate|congress|vote",
@@ -71,9 +76,10 @@ def parse(xml, source, topic, pay):
     out = []
     for e in ET.fromstring(xml).iter():
         if tag(e) not in ("item", "entry"): continue
-        f, link, img, mins = {}, "", "", ""
+        f, link, img, mins, audio = {}, "", "", "", ""
         for c in e.iter():
             t = tag(c)
+            if t == "enclosure" and c.get("type", "").startswith("audio"): audio = c.get("url", "")
             if t == "link":
                 if c.get("rel", "alternate") == "alternate": link = link or c.get("href") or (c.text or "").strip()
                 if c.get("rel") == "enclosure" and c.get("type", "").startswith("image"): img = c.get("href")
@@ -87,6 +93,7 @@ def parse(xml, source, topic, pay):
         d = date(f.get("pubDate") or f.get("published") or f.get("updated") or f.get("date") or "")
         title = clean(f.get("title"))
         link = link or f.get("guid", "")
+        if not link.startswith("http"): link = audio
         if not (d and title and link.startswith("http")) or d > NOW + dt.timedelta(hours=1): continue  # never guess
         google = "news.google.com" in link
         if google: title = title.rsplit(" - ", 1)[0]
@@ -106,11 +113,35 @@ def feed(f):
     except Exception as ex:
         print("unavailable:", name, ex); return name, []
 
+def mix(items):
+    """The newest episode plus five picked from the back catalogue, changing daily."""
+    items = sorted(items, key=lambda i: i["date"], reverse=True)
+    older = items[1:]
+    return items[:1] + random.Random(NOW.toordinal()).sample(older, min(5, len(older)))
+
+def podcast(name):
+    try:
+        key = lambda s: re.sub(r"[^a-z]", "", s.lower())
+        term = urllib.parse.urlencode(dict(media="podcast", term=name, limit=10))
+        for r in json.loads(get("https://itunes.apple.com/search?" + term))["results"]:
+            title, who = key(r.get("collectionName", "")), key(r.get("artistName", ""))
+            if name == "How To The Atlantic": ok = title.startswith("howto") and "atlantic" in who
+            elif name == "Anything Goes Emma Chamberlain": ok = title.startswith("anythinggoes") and "chamberlain" in title + who
+            else: ok = title.startswith(key(name))
+            if ok and r.get("feedUrl"):
+                return name, mix(parse(get(r["feedUrl"]), r["collectionName"], "Podcast", 0))
+        print("not found:", name)
+    except Exception as ex:
+        print("unavailable:", name, ex)
+    return name, []
+
 def youtube(handle):
     try:
         cid = re.search(r'"externalId":"(UC[\w-]{22})"', get(f"https://www.youtube.com/{handle}").decode()).group(1)
         url = f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}"
-        items = parse(get(url), handle[1:], "Video", 0)[:4]
+        xml = get(url)
+        channel = ET.fromstring(xml).findtext("{http://www.w3.org/2005/Atom}title") or handle[1:]
+        items = mix(parse(xml, channel, "Video", 0))
         for i in items:
             v = urllib.parse.parse_qs(urllib.parse.urlparse(i["url"]).query).get("v")
             if v: i["image"] = f"https://i.ytimg.com/vi/{v[0]}/hqdefault.jpg"
@@ -145,7 +176,7 @@ def timeline():
 
 def main():
     with ThreadPoolExecutor(8) as pool:
-        news = list(pool.map(feed, NEWS)); longs = list(pool.map(feed, LONG)); vids = list(pool.map(youtube, YOUTUBE))
+        news = list(pool.map(feed, NEWS)); longs = list(pool.map(feed, LONG)); vids = list(pool.map(youtube, YOUTUBE)); pods = list(pool.map(podcast, PODCASTS))
     fresh = [i for _, x in news for i in x]
     store = ROOT / "archive.json"
     old = json.loads(store.read_text()) if store.exists() else []
@@ -159,9 +190,9 @@ def main():
     keep = [i for i in everything if (NOW - date(i["date"])).days < 45 or (i.get("score", 1) >= 3 and (NOW - date(i["date"])).days < 400)]
     store.write_text(json.dumps(keep))
     data = dict(built=NOW.isoformat(), news=sorted(keep, key=lambda i: i["date"], reverse=True),
-                long=sorted([i for _, x in longs for i in x[:5]] + [i for _, x in vids for i in x], key=lambda i: i["date"], reverse=True),
+                long=sorted([i for _, x in longs for i in x[:5]] + [i for _, x in vids + pods for i in x], key=lambda i: i["date"], reverse=True),
                 pics=pictures(), timeline=timeline(),
-                down=[f"{n}" for n, x in news + longs + vids if not x])
+                down=[f"{n}" for n, x in news + longs + vids + pods if not x])
     blob = json.dumps(data).replace("<", "\\u003c")
     (ROOT / "index.html").write_text((ROOT / "template.html").read_text().replace("__DATA__", blob), encoding="utf-8")
     print(len(fresh), "stories fetched;", len(data["down"]), "feeds unavailable")
