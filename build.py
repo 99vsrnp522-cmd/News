@@ -126,26 +126,9 @@ def rank(items):
     return sorted(items, key=lambda i: (i["score"], i["date"]), reverse=True)
 
 def pictures():
-    """Your saved pins first, then pre-2015 (so pre-AI) archive photos from Wikimedia Commons."""
-    mine = [dict(src="pictures/" + urllib.parse.quote(p.name), credit="From your collection", url="")
+    """Decorative pictures come only from your pictures folder."""
+    return [dict(src="pictures/" + urllib.parse.quote(p.name), credit="", url="")
             for p in sorted((ROOT / "pictures").glob("*")) if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")]
-    found = []
-    for q in ["United Nations General Assembly black and white", "Berlin Wall 1989", "March on Washington 1963",
-              "suffragettes demonstration", "House of Commons Westminster", "press conference 1960s president"]:
-        try:
-            api = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(dict(action="query", format="json",
-                generator="search", gsrsearch=q + " filetype:bitmap", gsrnamespace=6, gsrlimit=8,
-                prop="imageinfo", iiprop="url|extmetadata", iiurlwidth=1600))
-            for p in json.loads(get(api))["query"]["pages"].values():
-                ii = p["imageinfo"][0]; m = ii["extmetadata"]
-                year = re.search(r"\b(18|19|20)\d\d\b", m.get("DateTimeOriginal", {}).get("value", ""))
-                if year and int(year.group()) < 2015:
-                    who = clean(m.get("Artist", {}).get("value", "Unknown"))[:60]
-                    lic = m.get("LicenseShortName", {}).get("value", "see source")
-                    found.append(dict(src=ii["thumburl"], url=ii["descriptionurl"],
-                                      credit=f"{p['title'][5:].rsplit('.',1)[0]} ({year.group()}). {who}, {lic}")); break
-        except Exception as ex: print("picture search failed:", q, ex)
-    return mine or found
 
 def timeline():
     """Human-edited Wikipedia year page; January 1-7 still shows the previous year."""
