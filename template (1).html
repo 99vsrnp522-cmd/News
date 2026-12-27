@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Morning Edition</title>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fbfaf7;--ink:#000;--grey:#6b6a66;--line:#dcd9d2}
+[data-theme=dark]{--bg:#131312;--ink:#eeece6;--grey:#9b998f;--line:#32312d}
+*{box-sizing:border-box}body{margin:0 auto;max-width:1160px;padding:0 20px 60px;background:var(--bg);color:var(--ink);font:15px/1.5 'Instrument Sans',sans-serif}
+a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
+header{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:12px;padding:28px 0 12px;border-bottom:3px double var(--ink)}
+h1,h2,h3{font-family:Newsreader,Georgia,serif;font-weight:600;line-height:1.15;margin:0}
+h1{font-size:clamp(34px,6vw,60px)}h2{font-size:28px;margin:44px 0 6px;border-bottom:1px solid var(--ink);padding-bottom:6px}
+nav{display:flex;gap:20px;overflow-x:auto;padding:10px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+button,input,select{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input{border-bottom:1px solid var(--line);cursor:text}option{background:var(--bg)}
+nav [aria-current]{font-weight:600;border-bottom:2px solid}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));column-gap:32px}
+article{padding:18px 0;border-bottom:1px solid var(--line)}article h3{font-size:21px;margin:8px 0 4px}
+article img{width:100%;aspect-ratio:3/2;object-fit:cover}
+.lead{grid-column:1/-1}.lead h3{font-size:clamp(28px,4vw,44px)}.lead img{aspect-ratio:21/9}
+small,figcaption,p{color:var(--grey)}p{margin:4px 0}article button{font-size:13px;text-decoration:underline;padding:0;margin-left:8px}
+figure{margin:44px 0 0;text-align:center}figure img{display:block;margin:auto;max-width:100%;max-height:80vh;width:auto;height:auto}figcaption{font-size:12px}
+</style></head><body>
+<header><h1>The Morning Edition</h1><div><small id="clock"></small><br><input id="q" type="search" placeholder="Search headlines" aria-label="Search headlines"> <button id="mode">Light / dark</button></div></header>
+<nav id="nav"></nav><main id="main"></main><p><small id="foot"></small></p>
+<script>
+const D=__DATA__,$=id=>document.getElementById(id);
+const TOPICS=["World","Politics","Economics & Finance","Business","Technology & AI","Science","Geopolitics","History & Society","Environment","Culture","Sports"];
+const load=(k,d)=>{try{return JSON.parse(localStorage[k])??d}catch{return d}},keep=(k,v)=>{try{localStorage[k]=JSON.stringify(v)}catch{}};
+let saved=load("saved",[]),view="Today",picN=new Date().getDate();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
+const day=d=>new Date(d).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"});
+const REGIONS=["Asia","Europe","Middle East","Africa","Latin America","US & Canada"];
+const words=i=>new Set(i.title.toLowerCase().match(/[a-z]{4,}/g)||[]);
+function unique(l){const seen=[];return l.filter(i=>{const w=words(i);if(seen.some(s=>[...w].filter(x=>s.has(x)).length>=3))return false;seen.push(w);return true})}
+const hash=s=>[...s+new Date().toDateString()].reduce((h,c)=>(Math.imul(h,31)+c.charCodeAt())|0,7);
+D.long.sort((a,b)=>hash(a.url)-hash(b.url));
+const all=()=>[...D.news,...D.long];
+function card(i,lead){const on=saved.some(s=>s.url===i.url);return `<article class="${lead?"lead":""}">${i.image?`<a href="${esc(i.url)}"><img loading="lazy" src="${esc(i.image)}" alt="" onerror="this.remove()"></a>`:""}<h3><a href="${esc(i.url)}">${esc(i.title)}</a></h3>${i.desc?`<p>${esc(i.desc)}</p>`:""}<small>${esc(i.source)}, ${day(i.date)}. ${["Video","Podcast","Discovery"].includes(i.topic)?i.topic:i.kind==="News"?(["Analysis","Long read"].includes(i.topic)?i.topic:"News"):i.kind}${i.mins?", "+i.mins:""}${i.pay?". Subscription may be required":""}</small><button data-save="${esc(i.url)}">${on?"Remove":"Save"}</button></article>`}
+function section(title,list,lead){return `<h2>${title}</h2><div class="grid">${list.length?list.map((x,n)=>card(x,lead&&!n)).join(""):"<p>Nothing here yet. Stories appear when the feeds publish them.</p>"}</div>`}
+function photo(){if(!D.pics.length)return"";const p=D.pics[picN++%D.pics.length];return `<figure><img src="${esc(p.src)}" alt="" onerror="this.parentNode.remove()"><figcaption>${p.url?`<a href="${esc(p.url)}">${esc(p.credit)}</a>`:esc(p.credit)}</figcaption></figure>`}
+const top_=(l,n)=>[...l].sort((a,b)=>b.score-a.score||b.date.localeCompare(a.date)).slice(0,n);
+const spread=(l,key,n)=>{const c={};return l.filter(i=>(c[i[key]]=(c[i[key]]||0)+1)<=n)};
+const VOGUE="https://www.vogue.com/article/is-having-a-boyfriend-embarrassing-now";
+const FAVES=["Why do you postpone yourself","Anti-capitalism is capitalist","Become antifragile Big Think","Train for any argument Big Think","If you can give me 20 minutes of your attention","Why we can’t focus","The Death of Socrates how to read a painting","Professor Jiang clips","James Baldwin speeches and debates","Angela Davis speeches","Great political speeches"];
+const faves=`<h2>Favourites to start with</h2><article><h3><a href="${VOGUE}">Is Having a Boyfriend Embarrassing Now?</a></h3><small>Chanté Joseph, Vogue. Opinion</small></article>`+FAVES.map(t=>`<article><h3><a href="https://www.youtube.com/results?search_query=${encodeURIComponent(t)}">${t}</a></h3><small>Search on YouTube</small></article>`).join("");
+let pick=null;
+function render(){
+ picN=new Date().getDate();const news=unique(D.news);const now=Date.now(),age=i=>(now-new Date(i.date))/36e5,sameDay=(i,back)=>day(i.date)===day(now-back*864e5);
+ const today=news.filter(i=>sameDay(i,0)),last=news.filter(i=>age(i)<30),month=news.filter(i=>new Date(i.date).getMonth()===new Date().getMonth()&&new Date(i.date).getFullYear()===new Date().getFullYear());
+ const q=$("q").value.toLowerCase();let h="";
+ if(q)h=section("Search results",[...new Map([...all(),...saved].map(i=>[i.url,i])).values()].filter(i=>(i.title+i.source).toLowerCase().includes(q)).slice(0,60));
+ else if(view==="Today"){const heads=spread(top_(last,80),"source",2).slice(0,10);h=photo()+section("Today’s headlines",heads,true)+section("Daily briefing",spread(top_(last.filter(i=>!heads.includes(i)),200),"topic",1))+photo()+section("Worth your time",spread(D.long,"source",1).slice(0,9))}
+ else if(view==="International")h=photo()+REGIONS.map(r=>section(r,news.filter(i=>i.region===r).slice(0,6),true)).join("");
+ else if(view==="Daily")h=photo()+section("Breaking, last 3 hours",news.filter(i=>age(i)<3).slice(0,12))+section("Today’s biggest",top_(today,12))+section("Yesterday",top_(news.filter(i=>sameDay(i,1)),12))+section("International events",top_(last.filter(i=>["World","Geopolitics"].includes(i.topic)),12));
+ else if(view==="Monthly")h=photo()+section("Biggest this month",top_(month,12),true)+["Politics","Economics & Finance","Technology & AI","Geopolitics","Science","Culture"].map(t=>section(t,top_(month.filter(i=>i.topic===t),6))).join("");
+ else if(view==="Yearly"){const y=D.timeline.year;h=photo()+section(`Biggest headlines saved in ${y}`,top_(news.filter(i=>i.date.startsWith(y)&&i.score>=3),15))+`<h2>Timeline of ${y}</h2><p>From <a href="https://en.wikipedia.org/wiki/${y}">Wikipedia’s ${y} page</a>, edited by volunteers (CC BY-SA). It covers politics, economics, science and more.</p>`+(D.timeline.events.map(e=>`<article>${esc(e)}</article>`).join("")||"<p>The timeline is unavailable right now.</p>")}
+ else if(view==="Listen & read")h=photo()+["Podcast","Video","Long read","Analysis"].map(t=>section({Podcast:"Podcasts and interviews",Video:"Video essays and documentaries","Long read":"Long reads and investigations",Analysis:"Expert analysis and context"}[t],spread(D.long.filter(i=>i.topic===t),"source",2).slice(0,40))).join("");
+ else if(view==="For you"){const found=D.long.filter(i=>i.topic==="Discovery");h=`<p><button id="surprise"><u>Surprise me</u></button></p>`+(pick?`<div class="grid">${card(pick,true)}</div>`:"")+photo()+(found.length?section("Found for you today",found):"")+section("Something different",spread(D.long,"source",1).slice(0,12))+faves}
+ else if(view==="Saved")h=section("Reading list",saved);
+ else h=photo()+section(view,news.filter(i=>i.topic===view).slice(0,30),true);
+ $("main").innerHTML=h;
+ $("nav").innerHTML=["Today","For you","International","Daily","Monthly","Yearly","Listen & read","Saved"].map(v=>`<button data-view="${v}" ${v===view?"aria-current=page":""}>${v}</button>`).join("")+`<select id="topic" aria-label="Topic"><option value="">Topics</option>${TOPICS.map(t=>`<option ${t===view?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
+}
+document.addEventListener("click",e=>{const b=e.target.dataset;if(b.view){view=b.view;$("q").value="";render();scrollTo(0,0)}if(b.save){saved=saved.some(s=>s.url===b.save)?saved.filter(s=>s.url!==b.save):[all().find(i=>i.url===b.save),...saved];keep("saved",saved);render()}});
+document.addEventListener("change",e=>{if(e.target.id==="topic"&&e.target.value){view=e.target.value;render()}});
+$("q").oninput=render;
+document.addEventListener("click",e=>{if(e.target.closest("#surprise")&&D.long.length){pick=D.long[Math.floor(Math.random()*D.long.length)];render()}});
+const theme=t=>document.documentElement.dataset.theme=t;theme(load("theme",matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light"));
+$("mode").onclick=()=>{const t=document.documentElement.dataset.theme==="dark"?"light":"dark";theme(t);keep("theme",t)};
+const tick=()=>$("clock").textContent=new Date().toLocaleString("en-GB",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"});tick();setInterval(tick,30000);
+$("foot").textContent=`Updated ${new Date(D.built).toLocaleString("en-GB")}. Ranking counts how many outlets carry a similar headline.`+(D.down.length?` Unavailable at last update: ${D.down.join(", ")}.`:"");
+render();
+</script></body></html>
