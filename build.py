@@ -1,5 +1,5 @@
 """Builds index.html from public RSS feeds. Python 3.9+, no dependencies."""
-import json, random, re, html, pathlib, datetime as dt, urllib.request, urllib.parse
+import json, os, random, re, html, pathlib, datetime as dt, urllib.request, urllib.parse
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 from concurrent.futures import ThreadPoolExecutor
@@ -35,10 +35,39 @@ LONG = [
  ("Today in Focus", "https://www.theguardian.com/news/series/todayinfocus/podcast.xml", "Podcast", 0),
  ("Throughline, NPR", "https://feeds.npr.org/510333/podcast.xml", "Podcast", 0),
 ]
-YOUTUBE = ["@kidologyco", "@FDSignifire", "@TaylorLorenz", "@PursuitofWonder",
+YOUTUBE = ["@kidologyco", "@PredictiveHistory", "@bigthink", "@greatartexplained", "@Nerdwriter1", "@ThenNow",
+           "@PhilosophyTube", "@TheSchoolofLifeTV", "@FDSignifire", "@TaylorLorenz", "@PursuitofWonder",
            "@dwdocumentary", "@frontline", "@Vox", "@TLDRnews", "@CaspianReport", "@johnnyharris"]
+for n, u in [("Aeon", "https://aeon.co/feed.rss"), ("Psyche", "https://psyche.co/feed"),
+             ("The Marginalian", "https://www.themarginalian.org/feed/"), ("JSTOR Daily", "https://daily.jstor.org/feed/"),
+             ("Open Culture", "https://www.openculture.com/feed"), ("London Review of Books", "https://www.lrb.co.uk/feeds/rss"),
+             ("Jacobin", "https://jacobin.com/feed/"), ("The New Yorker", "https://www.newyorker.com/feed/culture"),
+             ("Vogue", "https://www.vogue.com/feed/rss"),
+             ("Mini Philosophy newsletter", "https://miniphilosophy.substack.com/feed")]:
+    LONG.append((n, u, "Long read", int(n in ("London Review of Books", "The New Yorker", "Vogue"))))
+
+# Used only if a free YouTube API key is stored as the YT_KEY secret
+SEARCHES = ["life changing video essay", "philosophy video essay", "how to read a painting", "James Baldwin speech",
+    "Angela Davis speech", "great political speech", "history video essay", "psychology of attention lecture",
+    "economics video essay", "how to argue well", "culture criticism video essay", "surprising science documentary"]
+
+def discover():
+    key, found = os.environ.get("YT_KEY"), []
+    if not key: return found
+    for q in random.Random(NOW.toordinal()).sample(SEARCHES, 2):  # 2 searches per run stays within the free quota
+        try:
+            api = "https://www.googleapis.com/youtube/v3/search?" + urllib.parse.urlencode(dict(
+                part="snippet", type="video", q=q, maxResults=12, videoDuration="medium", relevanceLanguage="en", safeSearch="moderate", key=key))
+            for r in json.loads(get(api))["items"]:
+                s, v = r["snippet"], r["id"]["videoId"]
+                found.append(dict(title=html.unescape(s["title"]), url=f"https://www.youtube.com/watch?v={v}", source=s["channelTitle"],
+                    date=s["publishedAt"].replace("Z", "+00:00"), image=f"https://i.ytimg.com/vi/{v}/hqdefault.jpg", desc=s.get("description", "")[:220],
+                    topic="Discovery", pay=0, kind="Video", mins=""))
+        except Exception as ex: print("YouTube search failed:", type(ex).__name__)
+    return found
+
 # Found by name in Apple's public podcast directory
-PODCASTS = ["Mini Philosophy", "The Rest Is History", "Within Reason", "The Rest Is Science", "The Rest Is Politics",
+PODCASTS = ["The Rest Is History", "Within Reason", "The Rest Is Science", "The Rest Is Politics",
     "Pretty Lonesome", "Stuff You Should Know", "Planet Money", "Hidden Brain", "In Our Time", "You're Dead to Me",
     "How To The Atlantic", "Anything Goes Emma Chamberlain", "Philosophize This", "Freakonomics Radio", "Speaking of Psychology"]
 TOPICS = {
@@ -190,7 +219,7 @@ def main():
     keep = [i for i in everything if (NOW - date(i["date"])).days < 45 or (i.get("score", 1) >= 3 and (NOW - date(i["date"])).days < 400)]
     store.write_text(json.dumps(keep))
     data = dict(built=NOW.isoformat(), news=sorted(keep, key=lambda i: i["date"], reverse=True),
-                long=sorted([i for _, x in longs for i in x[:5]] + [i for _, x in vids + pods for i in x], key=lambda i: i["date"], reverse=True),
+                long=sorted([i for _, x in longs for i in x[:5]] + [i for _, x in vids + pods for i in x] + discover(), key=lambda i: i["date"], reverse=True),
                 pics=pictures(), timeline=timeline(),
                 down=[f"{n}" for n, x in news + longs + vids + pods if not x])
     blob = json.dumps(data).replace("<", "\\u003c")
