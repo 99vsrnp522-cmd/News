@@ -44,6 +44,48 @@ const VOGUE="https://www.vogue.com/article/is-having-a-boyfriend-embarrassing-no
 const FAVES=["Why do you postpone yourself","Anti-capitalism is capitalist","Become antifragile Big Think","Train for any argument Big Think","If you can give me 20 minutes of your attention","Why we can’t focus","The Death of Socrates how to read a painting","Professor Jiang clips","James Baldwin speeches and debates","Angela Davis speeches","Great political speeches"];
 const faves=`<h2>Favourites to start with</h2><article><h3><a href="${VOGUE}">Is Having a Boyfriend Embarrassing Now?</a></h3><small>Chanté Joseph, Vogue. Opinion</small></article>`+FAVES.map(t=>`<article><h3><a href="https://www.youtube.com/results?search_query=${encodeURIComponent(t)}">${t}</a></h3><small>Search on YouTube</small></article>`).join("");
 let pick=null;
+const A="https://abc45.com/news/nation-world/2026-in-headlines-what-were-some-of-the-top-news-stories-in-2026-politics-sports-politics-crime-offbeat-deaths-epstein-trump-huang-nvidia-economy",
+BS="https://www.business-standard.com/world-news/global-politics-year-ender-2026-elections-leadership-changes-world-126123100054_1.html",CL="https://clstr.news/observatory";
+// [date, event, source name, link, 1 = most important]
+const HL=[
+["01-03","US forces capture Venezuela’s Nicolás Maduro","Al Jazeera","https://www.aljazeera.com/news/2026/1/3/explosions-heard-over-venezuelan-capital-caracas-amid-us-tensions",1],
+["01-30","US Justice Department releases millions of pages of Epstein files","The National News Desk",A],
+["02-08","Japan’s Sanae Takaichi wins a landslide in a snap election","Business Standard",BS],
+["02-28","US and Israel attack Iran; Supreme Leader Khamenei is killed","NPR","https://www.npr.org/2026/02/28/nx-s1-5730158/israel-iran-strikes-trump",1],
+["03-05","Nepal’s election brings Balendra Shah to power, sworn in later in March","Business Standard",BS],
+["03-15","One Battle After Another wins best picture","The National News Desk",A],
+["03-31","War continues: Iran’s restriction of the Strait of Hormuz drives up oil prices","NewsBeep","https://www.newsbeep.com/861927/",1],
+["04-01","Artemis II carries astronauts around the Moon, returning on 10 April","AP via WTOP","https://wtop.com/science/2026/04/photos-artemis-ii-returns-to-earth-with-a-pacific-ocean-splashdown/",1],
+["04-12","Péter Magyar defeats Viktor Orbán, ending 16 years in power","Al Jazeera","https://www.aljazeera.com/news/2026/4/12/hungary-election-early-results-show-magyars-tisza-ahead-of-orbans-fidesz",1],
+["05-01","United Arab Emirates withdraws from OPEC","The National News Desk",A],
+["05-17","WHO declares an Ebola emergency in DR Congo and Uganda","GZERO","https://www.gzeromedia.com/amp/latest-ebola-outbreak-prompts-who-declaration-taiwan-urges-us-to-continue-arms-supplies-spains-socialists-suffer-in-andalusia-2676908276",1],
+["05-25","Pope Leo XIV’s first encyclical warns of the risks of AI","The National News Desk",A],
+["06-24","Two powerful earthquakes devastate northern Venezuela","Direct Relief","https://www.directrelief.org/2026/10/venezuela-earthquake-health-crisis-accion-solidaria/",1],
+["07-04","United States marks 250 years of independence","Ipsos","https://ipsos-insight-llc.foleon.com/yir26/ipsos-year-in-review-2026/the-events-of-2026"],
+["07-19","Spain beats Argentina to win the World Cup","The National News Desk",A],
+["07-20","Andy Burnham replaces Keir Starmer as UK prime minister","Business Standard",BS,1],
+["08-11","Bashar al-Assad is sentenced to death in absentia","The National News Desk",A],
+["08-26","Glacier collapse causes catastrophic floods in Nepal and Tibet","Tuoi Tre","https://news.tuoitre.vn/nepal-seeks-grants-not-loans-for-flood-recovery-after-deadly-glacier-disaster-103260925161628317.htm",1],
+["08-31","August ends tied as the hottest month on record","Ipsos, citing Copernicus","https://ipsos-insight-llc.foleon.com/yir26/ipsos-year-in-review-2026/the-events-of-2026",1],
+["09-24","Nepal asks the UN for grants to recover from the floods","Tuoi Tre","https://news.tuoitre.vn/nepal-seeks-grants-not-loans-for-flood-recovery-after-deadly-glacier-disaster-103260925161628317.htm"],
+["09-30","Xi Jinping makes a state visit to the US during September","CLSTR",CL,1],
+["10-25","Lula wins a fourth term as Brazil’s president","Business Standard",BS,1],
+["10-31","Paramount Skydance completes its Warner Bros. Discovery takeover in October","The National News Desk",A],
+["11-03","Democrats win both houses of Congress in the US midterms","ITV News","https://www.itv.com/news/2026-11-04/us-midterms-donald-trump-a-lame-duck-as-democrats-win-house-and-senate",1],
+["11-17","US loses its measles elimination status","The National News Desk",A],
+["11-30","Nvidia chief Jensen Huang is engulfed in scandal in November, then reinstated after resigning","Time","https://time.com/article/2026/12/30/2026-news-moments-defining"],
+["12-07","First images from the Roman Space Telescope are revealed","The National News Desk",A],
+["12-10","Gadi Eisenkot replaces Netanyahu as Israel’s prime minister","Democracy Now!","https://www.democracynow.org/2026/12/11/headlines/eisenkot_sworn_in_as_israeli_prime_minister_ousting_benjamin_netanyahu",1],
+["12-27","US strikes a military site in Cuba","Time","https://time.com/article/2026/12/30/2026-news-moments-defining",1],
+["12-31","Russia and Ukraine mark a fragile New Year truce after a prisoner swap","Reuters via Yahoo","https://sg.news.yahoo.com/latest-news-bulletin-december-31st-110015011.html",1]];
+const MONTHS="January February March April May June July August September October November December".split(" ");
+// entries dated at a month's end describe the whole month
+const WHOLE=["03-31","09-30","10-31","08-31","11-30"];
+const ev=e=>`<article><small>${WHOLE.includes(e[0])?MONTHS[+e[0].slice(0,2)-1]:+e[0].slice(3)+" "+MONTHS[+e[0].slice(0,2)-1]} 2026</small><h3><a href="${e[3]}">${e[1]}</a></h3><small>Read at ${e[2]}</small></article>`;
+const grid=l=>`<div class="grid">${l.map(ev).join("")}</div>`;
+const note=`<p>Dated summaries selected from several sources, not publisher headlines. Curated on 31 December 2026.</p>`;
+function monthly(news){return note+MONTHS.map((m,n)=>{const k=String(n+1).padStart(2,"0"),l=HL.filter(e=>e[0].startsWith(k)),more=top_(news.filter(i=>i.date.startsWith("2026-"+k)&&i.score>=3),6);
+return `<h2>1–${new Date(2026,n+1,0).getDate()} ${m} 2026</h2><p><b>Most important</b></p>${grid(l.filter(e=>e[4]))}${l.some(e=>!e[4])?`<p><b>Also major</b></p>${grid(l.filter(e=>!e[4]))}`:""}${more.length?`<p><b>Widely reported headlines</b></p><div class="grid">${more.map(x=>card(x)).join("")}</div>`:""}`}).reverse().join("")}
 function render(){
  picN=new Date().getDate();const news=unique(D.news);const now=Date.now(),age=i=>(now-new Date(i.date))/36e5,sameDay=(i,back)=>day(i.date)===day(now-back*864e5);
  const today=news.filter(i=>sameDay(i,0)),last=news.filter(i=>age(i)<30),month=news.filter(i=>new Date(i.date).getMonth()===new Date().getMonth()&&new Date(i.date).getFullYear()===new Date().getFullYear());
@@ -52,8 +94,8 @@ function render(){
  else if(view==="Today"){const heads=spread(top_(last,80),"source",2).slice(0,10);h=photo()+section("Today’s headlines",heads,true)+section("Daily briefing",spread(top_(last.filter(i=>!heads.includes(i)),200),"topic",1))+photo()+section("Worth your time",spread(D.long,"source",1).slice(0,9))}
  else if(view==="International")h=photo()+REGIONS.map(r=>section(r,news.filter(i=>i.region===r).slice(0,6),true)).join("");
  else if(view==="Daily")h=photo()+section("Breaking, last 3 hours",news.filter(i=>age(i)<3).slice(0,12))+section("Today’s biggest",top_(today,12))+section("Yesterday",top_(news.filter(i=>sameDay(i,1)),12))+section("International events",top_(last.filter(i=>["World","Geopolitics"].includes(i.topic)),12));
- else if(view==="Monthly")h=photo()+section("Biggest this month",top_(month,12),true)+["Politics","Economics & Finance","Technology & AI","Geopolitics","Science","Culture"].map(t=>section(t,top_(month.filter(i=>i.topic===t),6))).join("");
- else if(view==="Yearly"){const y=D.timeline.year;h=photo()+section(`Biggest headlines saved in ${y}`,top_(news.filter(i=>i.date.startsWith(y)&&i.score>=3),15))+`<h2>Timeline of ${y}</h2><p>From <a href="https://en.wikipedia.org/wiki/${y}">Wikipedia’s ${y} page</a>, edited by volunteers (CC BY-SA). It covers politics, economics, science and more.</p>`+(D.timeline.events.map(e=>`<article>${esc(e)}</article>`).join("")||"<p>The timeline is unavailable right now.</p>")}
+ else if(view==="Monthly")h=photo()+monthly(news);
+ else if(view==="Yearly")h=photo()+note+`<h2>Most important, 1 January to 31 December 2026</h2>`+grid(HL.filter(e=>e[4]))+`<h2>Full timeline</h2>`+grid(HL);
  else if(view==="Listen & read")h=photo()+["Podcast","Video","Long read","Analysis"].map(t=>section({Podcast:"Podcasts and interviews",Video:"Video essays and documentaries","Long read":"Long reads and investigations",Analysis:"Expert analysis and context"}[t],spread(D.long.filter(i=>i.topic===t),"source",2).slice(0,40))).join("")+`<h2>Also listen</h2><article><h3><a href="https://open.spotify.com/show/2v9bSs2ehbjhlztgIciRyV">Mini Philosophy, with Jonny Thomson</a></h3><small>Podcast on Spotify</small></article>`;
  else if(view==="For you"){const found=D.long.filter(i=>i.topic==="Discovery");h=`<p><button id="surprise"><u>Surprise me</u></button></p>`+(pick?`<div class="grid">${card(pick,true)}</div>`:"")+photo()+(found.length?section("Found for you today",found):"")+section("Something different",spread(D.long,"source",1).slice(0,12))+faves}
  else if(view==="Saved")h=section("Reading list",saved);
